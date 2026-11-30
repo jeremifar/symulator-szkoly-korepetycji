@@ -24,7 +24,7 @@ struct Kompetencja {
     Przedmiot przedmiot;
     Poziom poziom;
 
-    // porownanie kompetencji
+    // porownanie - flaga kompetencji
     bool operator==(const Kompetencja& inny) const;
 };
 

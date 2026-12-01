@@ -30,7 +30,7 @@ struct Kompetencja {
 
 // Termin: dzień, godzina, długość; operatory ==, <, <<
 struct Termin {
-    int dzien, godzina, dlugosc;
+    int tydzien, dzien, godzina, dlugosc;
 
     // porownuje czy terminy są równe
     bool operator==(const Termin& inny) const;
@@ -45,7 +45,6 @@ ostream& operator<<(ostream& os, const Termin& t);
 struct Lekcja {
     int uczenId, korepetytorId;
     Termin termin;
-    int tydzien;
     Kompetencja typ;
     StatusLekcji status;
 };

@@ -5,19 +5,18 @@ using namespace std;
 
 // Termin:
 bool Termin::operator==(const Termin& inny) const {
-    return dzien == inny.dzien && godzina == inny.godzina;
+    return tydzien == inny.tydzien && dzien == inny.dzien && godzina == inny.godzina;
 }
 
 bool Termin::operator<(const Termin& inny) const {
-    if (dzien != inny.dzien) {
-        return dzien < inny.dzien;
-    }
+    if (tydzien != inny.tydzien) return tydzien < inny.tydzien;
+    if (dzien != inny.dzien) return dzien < inny.dzien;
     return godzina < inny.godzina;
 }
 
 ostream& operator<<(ostream& os, const Termin& t) {
-    os << "dzien " << t.dzien << ", godz. " << t.godzina
-       << " (" << t.dlugosc << " min)";
+    os << "tydz. " << t.tydzien << ", dzien " << t.dzien
+       << ", godz. " << t.godzina << " (" << t.dlugosc << " min)";
     return os;
 }
 
@@ -25,4 +24,3 @@ ostream& operator<<(ostream& os, const Termin& t) {
 bool Kompetencja::operator==(const Kompetencja& inny) const{
     return przedmiot == inny.przedmiot && poziom == inny.poziom;
 }
-

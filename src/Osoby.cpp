@@ -41,9 +41,9 @@ void Osoba::dodajLekcje(const Lekcja& l) {
     lekcje.push_back(l);
 }
 
-void Osoba::ustawStatusLekcji(const Termin& t, int tydzien, StatusLekcji nowyStatus) {
+void Osoba::ustawStatusLekcji(const Termin& t, StatusLekcji nowyStatus) {
     for (int i = 0; i < (int)lekcje.size(); i++) {
-        if (lekcje[i].termin == t && lekcje[i].tydzien == tydzien) {
+        if (lekcje[i].termin == t) {
             lekcje[i].status = nowyStatus;
             return;
         }
@@ -53,7 +53,7 @@ void Osoba::ustawStatusLekcji(const Termin& t, int tydzien, StatusLekcji nowySta
 int Osoba::liczbaLekcji(int okres) const {
     int licznik = 0;
     for (int i = 0; i < (int)lekcje.size(); i++) {
-        if (lekcje[i].tydzien == okres && lekcje[i].status == StatusLekcji::Odbyta) {
+        if (lekcje[i].termin.tydzien == okres && lekcje[i].status == StatusLekcji::Odbyta) {
             licznik++;
         }
     }

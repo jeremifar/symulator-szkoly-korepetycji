@@ -35,7 +35,7 @@ class Osoba {
         void zarezerwuj(const Termin& t);
         // dopisuje umowiona lekcje do historii osoby
         void dodajLekcje(const Lekcja& l);
-        void ustawStatusLekcji(const Termin& t, int tydzien, StatusLekcji nowyStatus);
+        void ustawStatusLekcji(const Termin& t, StatusLekcji nowyStatus);
 
         // wyliczanie kwoty w groszach
         virtual int oplataZaOkres(int stawkaZaLekcje, int okres) const = 0;

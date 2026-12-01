@@ -84,12 +84,14 @@ void Koordynator::zmienStatusLekcji(int uczenId, const Termin& t, StatusLekcji n
     Lekcja& lekcja = *l;
     lekcja.status = nowyStatus;
 
-    Uczen* u = szkola.znajdzUcznia(uczenId);
+   Uczen* u = szkola.znajdzUcznia(uczenId);
     if (u != nullptr) {
-        Uczen& uczen = *u;
-        uczen.ustawStatusLekcji(t, nowyStatus);
-        if (nowyStatus == StatusLekcji::Odbyta) {
-            uczen.obciaz(szkola.getCenaLekcji());
+        int przed = u->oplataZaOkres(szkola.getCenaLekcji(), t.tydzien);
+        u->ustawStatusLekcji(t, nowyStatus);
+        int po = u->oplataZaOkres(szkola.getCenaLekcji(), t.tydzien);
+
+        if (po > przed) {
+            u->obciaz(po - przed);
         }
     }
 

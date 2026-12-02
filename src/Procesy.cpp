@@ -13,9 +13,11 @@ Koordynator::Koordynator(Szkola& s) : Proces(s) {}
 vector<const Osoba*> Koordynator::wszystkieOsoby() const {
     vector<const Osoba*> wynik;
 
+    // referencja do listy uczniow
     const vector<Uczen>& uczniowie = szkola.getUczniowie();
     for (int i = 0; i < uczniowie.size(); i++) {
         wynik.push_back(&uczniowie[i]);
+        // pobranie adresu wskaznika i wrzucenie go na koniec listy
     }
 
     const vector<Korepetytor>& korepetytorzy = szkola.getKorepetytorzy();
@@ -26,7 +28,9 @@ vector<const Osoba*> Koordynator::wszystkieOsoby() const {
     return wynik;
 }
 
+// dopasowywanie ucznia pod wolny termin
 bool Koordynator::dopasuj(int uczenId, const Termin& t) {
+    // ucznia nie ma lub ma inne zajecia
     Uczen* u = szkola.znajdzUcznia(uczenId);
     if (u == nullptr) {
         return false;
@@ -36,25 +40,32 @@ bool Koordynator::dopasuj(int uczenId, const Termin& t) {
         return false;
     }
 
+    // wartosc -1 oznacza, ze jeszcze nikogo nieznaleziono
     int idKorepetytora = -1;
 
     const vector<Korepetytor>& korepetytorzy = szkola.getKorepetytorzy();
     for (int i = 0; i < korepetytorzy.size(); i++) {
+        // wektor TYLKO do odczytu, przez referencje
         const Korepetytor& k = korepetytorzy[i];
+        // czy korepetytor ma swoich kompetencjach przedmiot i poziomu ucznia
+        // czy nie ma wtedy innej lekcji
         if (k.uczy(uczen.getPotrzeba()) && k.czyWolny(t)) {
             idKorepetytora = k.getId();
             break;
         }
     }
 
+    // zwracamy gdy brak dostepnego nauczyciela
     if (idKorepetytora == -1) {
         return false;
     }
 
+    // wskaznik na korepetytora bez const na właściwego korepetytora z wektora w Szkola, mozna zapisac rezerwacje
     Korepetytor* k = szkola.znajdzKorepetytora(idKorepetytora);
     if (k == nullptr) {
         return false;
     }
+    // nie tworzy nowego obiektu, wskazuje wprost na korepetytora
     Korepetytor& korepetytor = *k;
 
     uczen.zarezerwuj(t);

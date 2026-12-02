@@ -65,10 +65,18 @@ void symulacja1_WzorowyTydzien() {
     // Kacper bierze 4 lekcje matematyki (lapie znizke 10%),
     // a Maja 4 lekcje informatyki (Jan ma 4h, Anna 4h).
     Termin terminyKacpra[4] = {
-        {1, 1, 16, 60}, {1, 2, 16, 60}, {1, 3, 16, 60}, {1, 4, 16, 60}
+        // tydzien, dzien tyg, godzina, czas trwania
+        {1, 1, 16, 60}, 
+        {1, 2, 16, 60}, 
+        {1, 3, 16, 60}, 
+        {1, 4, 16, 60}
     };
+    // dodac stale opisujace int
     Termin terminyMai[4] = {
-        {1, 1, 17, 60}, {1, 2, 17, 60}, {1, 3, 17, 60}, {1, 4, 17, 60}
+        {1, 1, 17, 60}, 
+        {1, 2, 17, 60}, 
+        {1, 3, 17, 60}, 
+        {1, 4, 17, 60}
     };
 
     for (int i = 0; i < 4; i++) {
@@ -86,10 +94,12 @@ void symulacja1_WzorowyTydzien() {
 
     // 4. Rozliczenie tygodniowe - POLIMORFIZM (wskazniki Osoba*)
     cout << "\n[Ksiegowosc] Polimorficzne podsumowanie osob (Osoba*):\n";
+    // wskaznik na klase bazowa: Osoba
     vector<const Osoba*> wszystkieOsoby = koordynator.wszystkieOsoby();
     int cenaLekcji = szkola.getCenaLekcji();
 
     for (size_t i = 0; i < wszystkieOsoby.size(); i++) {
+        // wywoluje oplataZaOkres na kazdym wskazniku
         int bilansOsoby = wszystkieOsoby[i]->oplataZaOkres(cenaLekcji, 1);
         cout << " - " << wszystkieOsoby[i]->getImie() << " " << wszystkieOsoby[i]->getNazwisko()
              << ": " << bilansOsoby / 100.0 << " zl\n";
@@ -147,12 +157,15 @@ void symulacja2_TrudnyTydzien() {
     }
 
     // 2. Proba dopasowania ucznia bez odpowiedniego korepetytora
+    // Ola zostaje na liscie oczekujacych
     bool udaloSieFizyka = koordynator.dopasuj(102, t1);
     cout << "\n[Grafik] Dopasowanie Fizyki dla Oli (brak kadry): "
          << (udaloSieFizyka ? "SUKCES" : "BRAK KOREPETYTORA - uczen zostaje na liscie oczekujacych") << "\n";
     cout << "[Grafik] Liczba oczekujacych: " << szkola.getOczekujacy().size() << "\n";
 
     // 3. Rezerwacja terminu dla Tomka i pozniejsze odwolanie lekcji
+    // id ucznia, termin
+    // zmieniamy saldo tylko dla lekcji odbytej
     koordynator.dopasuj(101, t1);
     koordynator.dopasuj(101, t2);
     koordynator.zmienStatusLekcji(101, t1, StatusLekcji::Odwolana); // odwolana -> brak oplaty
@@ -187,7 +200,7 @@ void symulacja3_BledyAdministracji() {
     try {
         Szkola blednaSzkola(0);
     } catch (const NieprawidlowaKwota&) {
-        cout << "   [WYJATEK ZLAPANY] NieprawidlowaKwota: Cena lekcji musi byc wieksza od 0!\n";
+        cout << "[WYJATEK ZLAPANY] NieprawidlowaKwota: Cena lekcji musi byc wieksza od 0!\n";
     }
 
     // Poprawna inicjalizacja do dalszych testow
@@ -207,7 +220,7 @@ void symulacja3_BledyAdministracji() {
             kor->setStawka(-5000);
         }
     } catch (const NieprawidlowaKwota&) {
-        cout << "   [WYJATEK ZLAPANY] NieprawidlowaKwota: Stawka korepetytora nie moze byc ujemna!\n";
+        cout << "[WYJATEK ZLAPANY] NieprawidlowaKwota: Stawka korepetytora nie moze byc ujemna!\n";
     }
 
     // Blad 3: Ksiegowy myli znak i wpisuje ujemna wplate od ucznia
@@ -215,7 +228,7 @@ void symulacja3_BledyAdministracji() {
     try {
         ksiegowy.zaksiegujWplate(101, -10000);
     } catch (const NieprawidlowaKwota&) {
-        cout << "   [WYJATEK ZLAPANY] NieprawidlowaKwota: Kwota wplaty musi byc dodatnia!\n";
+        cout << "[WYJATEK ZLAPANY] NieprawidlowaKwota: Kwota wplaty musi byc dodatnia!\n";
     }
 
     cout << "\n[System] Wszystkie bledy zostaly bezpiecznie przechwycone. Program dziala dalej.\n";
@@ -242,7 +255,7 @@ int main() {
             cout << "Blad: wpisz cyfre od 0 do 4.\n";
             continue;
         }
-
+        
         switch (wybor) {
             case 1:
                 symulacja1_WzorowyTydzien();
@@ -266,6 +279,5 @@ int main() {
                 break;
         }
     }
-
     return 0;
 }

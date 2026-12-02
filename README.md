@@ -1,257 +1,124 @@
-# Symulator szkoły korepetycji
+# Symulator Szkoły Korepetycji (C++)
 
-Projekt zaliczeniowy z programowania obiektowego w języku C++ (standard C++17).
+## 1. O czym jest program?
+Konsolowy symulator szkoły korepetycji:
+* Program obsługuje zapisy uczniów i korepetytorów.
+* **Koordynator** automatycznie układa grafik: dopasowuje uczniów pod kątem przedmiotu, poziomu i wolnych terminów, pilnuje braku kolizji oraz aktualizuje statusy zajęć.
+* Na koniec okresu (tygodnia) **Księgowy** rozlicza finanse szkoły: nalicza uczniom rabat po 4 lekcjach, korepetytorom premie, a także wskazuje listę dłużników i bilans netto.
 
-## 1. O czym jest program
+## 2. Główne warstwy i relacje
+* **Typy (`Typy.h`, `Typy.cpp`)** — fundament programu: wyliczenia `enum class` (`Przedmiot`, `Poziom`, `StatusLekcji`), struktury (`Kompetencja`, `Termin`, `Lekcja`), przeciążone operatory oraz własne wyjątki.
+* **Osoby (`Osoby.h`, `Osoby.cpp`)** — hierarchia dziedziczenia: abstrakcyjna klasa bazowa `Osoba` z metodą czysto wirtualną oraz klasy pochodne (`Uczen`, `Korepetytor`).
+* **Szkola (`Szkola.h`, `Szkola.cpp`)** — kontener danych przechowujący wektory uczniów, korepetytorów, lekcji i listę oczekujących (wraz z kompletem operacji CRUD — *Create, Read, Update, Delete*).
+* **Procesy (`Procesy.h`, `Procesy.cpp`)** — logika warstwy biznesowej z dziedziczeniem: klasa bazowa `Proces` oraz klasy pochodne `Koordynator` (odpowiedzialny za grafik) i `Ksiegowy` (odpowiedzialny za finanse).
 
-Aplikacja konsolowa symulująca zarządzanie szkołą korepetycji. Program przechowuje bazę uczniów i korepetytorów, kontroluje ich dostępność czasową, automatycznie dopasowuje zajęcia na podstawie przedmiotu oraz poziomu edukacji, a także prowadzi rozliczenia finansowe szkoły (naliczając rabaty dla uczniów, premie dla nauczycieli, sprawdzając dłużników oraz księgując wpłaty).
+## 3. Symulacje w `main.cpp`
+* **3.1 Wzorowy tydzień:** standardowa praca szkoły (rezygnujący uczeń, zmiana stawki korepetytora, dopasowanie lekcji z rabatem, rozliczenie przez polimorficzny wektor wskaźników, zaksięgowanie wpłat).
+* **3.2 Trudny tydzień:** przeciążenie operatorów (wykrywanie konfliktów), pozostawienie ucznia na liście oczekujących, odwołanie lekcji bez naliczania opłaty, wyjątek `KolizjaTerminu`.
+* **3.3 Błędy administracji i księgowości:** próba utworzenia szkoły z ceną `0 zł`, wpisanie ujemnej stawki, zaksięgowanie ujemnej kwoty, rzucanie wyjątków oraz ich obsługa przez `try-catch`.
 
-## 2. Architektura projektu i struktura plików
+## 4. `Typy.h` i `Typy.cpp` — fundament projektu
+Warstwa bez logiki biznesowej — zawiera wyłącznie struktury danych, operatory oraz typy błędów, z których korzysta reszta programu:
+* **Typy wyliczeniowe (`enum class`):** `Przedmiot`, `Poziom`, `StatusLekcji` — kompilator pilnuje, aby używać wyłącznie zdefiniowanych wartości.
+* **Struktury danych i konstruktor domyślny:** `Kompetencja`, `Termin`, `Lekcja` — domyślnie posiadają sekcję `public` i korzystają z niejawnego konstruktora domyślnego. Wykorzystują przeciążenie operatorów do porównywania wartości.
+* **Przeciążone operatory:**
+  * `operator==`: służy do porównywania, czy terminy (lub kompetencje) są sobie równe.
+  * `operator<`: służy do sprawdzania kolejności chronologicznej (czy dany termin jest wcześniejszy od drugiego).
+* **Przeciążenie strumienia wyjścia (`operator<<`):** umożliwia wygodne wypisanie całej struktury `Termin` (oraz pozostałych typów) bezpośrednio na strumień `cout`.
+* **Wyjątki:** klasy na dole pliku:
+  * `KolizjaTerminu` — rzucany przy próbie zarezerwowania zajętego już terminu.
+  * `NieprawidlowaKwota` — rzucany przy podaniu niedodatniej ceny zajęć, stawki lub wpłaty.
 
-Projekt został podzielony na niezależne warstwy logiczne z rozdzieleniem na pliki nagłówkowe (`.h`) i implementacyjne (`.cpp`):
+## 5. `Osoby.h` i `Osoby.cpp` — dziedziczenie, abstrakcja, polimorfizm i enkapsulacja
+* **Klasa abstrakcyjna `Osoba`:** przechowuje wspólne dane (`id`, `imie`, `nazwisko`), listę zajętych terminów (`zajete`) oraz historię lekcji (`historia`).
+* **Metoda czysto wirtualna (`oplataZaOkres(...) = 0`):** każda klasa pochodna musi nadpisać własną wersję tej funkcji; klasa posiada również wirtualny destruktor w celu uniknięcia wycieków pamięci.
+* **Metoda `liczbaLekcji`:** znajduje się w sekcji `protected`, dzięki czemu klasy pochodne (`Uczen` i `Korepetytor`) korzystają z niej przy obliczaniu swoich rozliczeń.
+* **Dziedziczenie i konstruktory klas pochodnych:** klasy pochodne przekazują podstawowe dane (`id`, `imie`, `nazwisko`) do konstruktora klasy bazowej `Osoba`.
+* **Polimorfizm:** nadpisywanie metod z użyciem słowa kluczowego `override` (pilnuje zgodności nagłówka funkcji) pozwala uzyskać różne zachowanie pod wspólnym interfejsem:
+  * `Uczen::oplataZaOkres`: liczy przychód dla szkoły z uwzględnieniem zniżki dla ucznia.
+  * `Korepetytor::oplataZaOkres`: liczy koszt wypłaty dla szkoły z uwzględnieniem premii dla korepetytora (zwraca wartość ujemną).
+* **Enkapsulacja i wyjątki:** pola `saldoGrosze` oraz `stawkaGrosze` znajdują się w sekcji `private`, a dostęp do nich jest możliwy wyłącznie za pomocą getterów i setterów. Kontrolują one poprawność danych i rzucają wyjątki przy nieprawidłowej kwocie lub kolizji terminu.
 
-* `src/Typy.h`, `src/Typy.cpp` — fundament danych: typy wyliczeniowe (`enum class`: `Przedmiot`, `Poziom`, `StatusLekcji`), struktury (`Termin`, `Kompetencja`, `Lekcja`), przeciążone operatory (`==`, `<`, `<<`) oraz własne klasy wyjątków (`KolizjaTerminu`, `NieprawidlowaKwota`).
-* `src/Osoby.h`, `src/Osoby.cpp` — hierarchia uczestników szkoły: abstrakcyjna klasa bazowa `Osoba` oraz klasy pochodne `Uczen` i `Korepetytor` wykorzystujące dziedziczenie, metody wirtualne i enkapsulację.
-* `src/Szkola.h`, `src/Szkola.cpp` — kontener danych przechowujący wektory uczniów, korepetytorów, lekcji oraz kolejkę oczekujących wraz z kompletem operacji CRUD (dodawanie, wyszukiwanie, usuwanie).
-* `src/Procesy.h`, `src/Procesy.cpp` — logika biznesowa podzielona zgodnie z zasadą pojedynczej odpowiedzialności (SRP): klasa bazowa `Proces` oraz wyspecjalizowane klasy `Koordynator` (grafik i dopasowania) i `Ksiegowy` (finanse, saldo i dłużnicy).
-* `src/main.cpp` — interaktywne menu konsolowe prezentujące działanie programu w trzech scenariuszach symulacyjnych.
-* `run.bat` — skrypt automatyzujący kompilację i uruchomienie programu w systemie Windows.
+## 6. `Szkola.h` i `Szkola.cpp` — kontener danych i operacje CRUD
+* **Przechowywanie danych i kompozycja:** klasa `Szkola` przechowuje w sekcji `private` wektory: `uczniowie`, `korepetytorzy`, `lekcje` oraz `oczekujacy` (kolejka ID uczniów oczekujących). Szkoła przechowuje gotowe obiekty i jest ich właścicielem. W diagramie UML jest to **kompozycja** (czarny romb) — usunięcie obiektu `Szkola` powoduje usunięcie wszystkich jej zasobów, bez których program nie może działać.
+* **Konstruktor z walidacją:** `Szkola(int cenaLekcjiGrosze)` — zapisuje bazową cenę lekcji dla ucznia i sprawdza, czy jest większa od zera. Jeśli nie, rzuca wyjątek `NieprawidlowaKwota()`.
+* **Operacje CRUD:**
+  * *Dodawanie (Create):* `dodajUcznia`, `dodajKorepetytora`, `dodajLekcje`, `dodajDoOczekujacych` — dopisują nowe elementy na koniec wektora (`push_back`).
+  * *Usuwanie (Delete):* `usunUcznia`, `usunKorepetytora`, `usunZOczekujacych` — wyszukują element po ID i usuwają go z odpowiedniego wektora.
+  * *Wyszukiwanie i modyfikacja (Read / Update):* `znajdzUcznia`, `znajdzKorepetytora`, `znajdzLekcje` — przeszukują wektor i zwracają wskaźnik na znaleziony element (lub `nullptr`, gdy go nie ma), aby `Koordynator` lub `Ksiegowy` mogli bezpośrednio zmienić stan obiektu.
+* **Bezpieczny odczyt danych:** gettery w `Szkola.h` to stałe metody (`const`) zwracające stałe referencje (`const vector<...>&`) — pozwala to uniknąć kosztownego kopiowania całych wektorów i blokuje możliwość ich niepożądanej modyfikacji z zewnątrz.
 
-## 3. Główne klasy, procesy i relacje
+## 7. `Procesy.h` i `Procesy.cpp` — logika biznesowa (`Koordynator` i `Ksiegowy`)
+Warstwa ta realizuje hierarchię dziedziczenia, agregację, zasadę pojedynczej odpowiedzialności (SRP), dopasowywanie lekcji oraz rozliczanie finansów:
+* **Klasa `Proces`:** przechowuje w sekcji `protected` referencję do obiektu `Szkola`, przekazywaną w konstruktorze. Dziedziczą po niej klasy pochodne: `Koordynator` (odpowiedzialny za grafik) oraz `Ksiegowy` (odpowiedzialny za finanse). Klasa posiada wirtualny destruktor w celu uniknięcia wycieków pamięci.
+* **Agregacja:** `Proces` odwołuje się przez referencję do **istniejącego już** obiektu `Szkola` i nie jest jego właścicielem — jest z nim jedynie powiązany. Usunięcie procesu (np. `Koordynatora`) nie usuwa obiektu `Szkola` (pusty romb w UML).
+* **`Koordynator::wszystkieOsoby()`:** zbiera adresy wszystkich osób do jednego wektora `wynik` (`vector<const Osoba*>`), co umożliwia polimorficzne wywoływanie `oplataZaOkres`. Wrzucenie uczniów i korepetytorów do wspólnego wektora jest możliwe dzięki temu, że przechowuje on wskaźniki na klasę bazową.
+* **`Koordynator::dopasuj(int uczenId, const Termin& t)`:** zwraca `true`, jeśli udało się umówić zajęcia, lub `false` w przeciwnym razie:
+  1. Szuka ucznia po ID; gdy ucznia nie ma (`nullptr`) lub ma już inne zajęcia (`uczen.czyWolny(t) == false`), przerywa i zwraca `false`.
+  2. Sprawdza, czy któryś korepetytor uczy danego przedmiotu i poziomu oraz ma wolny termin; jeśli brak takiego nauczyciela (`idKorepetytora == -1`), uczeń zostaje na liście oczekujących.
+  3. Rezerwuje terminy u obu osób (z zabezpieczeniem w postaci wyjątku `KolizjaTerminu`).
+  4. Tworzy obiekt `Lekcja` (uruchamia się niejawny konstruktor domyślny), ustawia status na `Zaplanowana`, zapisuje lekcję u ucznia, u korepetytora oraz w głównej bazie szkoły, a następnie usuwa ucznia z kolejki oczekujących.
+* **`Koordynator::zmienStatusLekcji`:** zmienia status lekcji z `Zaplanowana` na `Odbyta` lub `Odwolana` i aktualizuje go również w historii ucznia oraz korepetytora. Przy zmianie statusu sprawdza różnicę w tygodniowej opłacie ucznia (`u->oplataZaOkres` z uwzględnieniem zniżki) przed i po zmianie statusu, obciążając jego saldo odpowiednią kwotą.
+* **`Ksiegowy`:**
+  * `saldo(int okres)`: pobiera cenę lekcji ze szkoły, zlicza w pętli przychód od uczniów (przez getter `getUczniowie()`), a następnie przechodzi pętlą po korepetytorach (odejmując ich wypłaty) i zwraca gotowy wynik bilansu netto.
+  * `dluznicy()`: wyszukuje uczniów, którzy mają nieopłacone lekcje (`getSaldo() < 0`).
+  * `zaksiegujWplate()`: przyjmuje przelew od ucznia i aktualizuje jego saldo.
 
-### Hierarchia osób (`Osoby`)
-* **`Osoba`** *(klasa abstrakcyjna)* — przechowuje `id`, `imie`, `nazwisko`, listę zajętych terminów (`zajete`) oraz historię lekcji (`lekcje`). Deklaruje czysto wirtualną metodę `oplataZaOkres(int stawkaZaLekcje, int okres) const = 0`.
-* **`Uczen`** *(dziedziczy po `Osoba`)* — posiada prywatne saldo (`saldoGrosze`), wymaganą kompetencję oraz ID przypisanego korepetytora. Nadpisuje `oplataZaOkres` — przy odbyciu minimum 4 lekcji w tygodniu nalicza **10% zniżki**.
-* **`Korepetytor`** *(dziedziczy po `Osoba`)* — posiada stawkę godzinową (`stawkaGrosze`) oraz listę posiadanych kompetencji. Nadpisuje `oplataZaOkres` — wylicza koszt wypłaty dla szkoły, a przy minimum 8 lekcjach w tygodniu dolicza **+50 zł premii**.
+## 8. Scenariusze w `main.cpp`
+* **8.1 Wzorowy tydzień pracy:**
+  Pokazuje normalne funkcjonowanie szkoły od otwarcia do rozliczenia tygodnia oraz poprawne działanie podstawowych mechanizmów: CRUD, enkapsulacji (podwyżka stawki przez setter), automatycznego naliczania rabatu 10% oraz polimorfizmu przy wspólnym rozliczaniu uczniów i korepetytorów przez wskaźnik:
+  * Zatrudnienie Jana Kowalskiego i zmiana jego stawki godzinowej.
+  * Dodanie uczniów; Piotr rezygnuje i zostaje usunięty z listy uczniów oraz z kolejki oczekujących.
+  * Uczniowie dostają po 4 lekcje w 1. tygodniu, a po zmianie statusu na `Odbyta` otrzymują 10% zniżki.
+  * Pobranie wspólnego wektora `wszystkieOsoby` i wywołanie metody `oplataZaOkres` na podstawie wskaźników `Osoba*`.
+  * Rozliczenie tygodnia i zaksięgowanie wpłat przez księgowego.
+* **8.2 Trudny tydzień:**
+  Pokazuje, jak system radzi sobie z nietypowymi sytuacjami — prezentuje w praktyce przeciążone operatory na terminach, bezpieczne pozostawienie ucznia na liście oczekujących przy braku nauczyciela, anulowanie opłaty za odwołaną lekcję oraz przechwycenie wyjątku `KolizjaTerminu` przy próbie podwójnej rezerwacji tego samego terminu:
+  * Wypisanie kompetencji, korepetytorów, uczniów oraz ich potrzeb.
+  * Wypisanie terminów i ich porównanie za pomocą przeciążonych operatorów (`<<`, `<`, `==`), w tym wykrycie duplikatu.
+  * Próba dopasowania Oli do korepetytora bez odpowiednich kompetencji — Ola zostaje na liście oczekujących.
+  * Tomek rezerwuje 2 lekcje, jedną odwołuje — jego saldo zmienia się wyłącznie dla lekcji odbytej.
+  * Próba ręcznej rezerwacji zajętego już terminu i wymuszenie wyjątku `KolizjaTerminu`.
+* **8.3 Błędy administracji i księgowości:**
+  * Próba utworzenia szkoły z ceną lekcji `0 zł` kończy się wyjątkiem `NieprawidlowaKwota`.
+  * Próba ustawienia ujemnej stawki korepetytora rzuca wyjątek `NieprawidlowaKwota`.
+  * Księgowy myli znak i wpisuje ujemną wpłatę — system rzuca wyjątek `NieprawidlowaKwota`.
 
-### Zarządzanie szkołą (`Szkola` i `Procesy`)
-* **`Szkola`** — zarządza obiektami poprzez kompozycję (przechowuje obiekty w wektorach) i udostępnia bezpieczny interfejs do ich dodawania, wyszukiwania (zwracając wskaźnik lub `nullptr`) oraz usuwania.
-* **`Proces`** — klasa bazowa przechowująca chronioną referencję `Szkola&` (agregacja).
-* **`Koordynator`** *(dziedziczy po `Proces`)* — odpowiada za układanie grafiku (`dopasuj` sprawdza kompetencje nauczyciela oraz dostępność terminu u obu stron), zmianę statusów zajęć (`Odbyta`, `Odwolana`) oraz udostępnianie wspólnej listy wskaźników `vector<const Osoba*>` na potrzeby rozliczeń polimorficznych.
-* **`Ksiegowy`** *(dziedziczy po `Proces`)* — oblicza bilans finansowy szkoły za dany tydzień (`saldo(okres)`), wyszukuje uczniów z ujemnym saldem (`dluznicy()`) oraz rejestruje wpłaty (`zaksiegujWplate`).
+## 9. FAQ (Najczęściej zadawane pytania)
 
-### Diagram klas UML
+**1. Co się stanie, gdy podamy niedodatnią kwotę (zero lub liczbę ujemną)?**
+System natychmiast zablokuje operację i rzuci własny wyjątek `NieprawidlowaKwota`. Walidacja działa w trzech miejscach: przy tworzeniu szkoły (`Szkola(cena)`), przy zmianie stawki korepetytora (`setStawka`) oraz przy księgowaniu wpłaty ucznia (`Uczen::wplac`). Dzięki temu w programie nie mogą powstać ujemne ceny ani fałszywe wpłaty.
 
-```mermaid
-classDiagram
-    direction TB
+**2. Co się stanie, jeśli spróbujemy zarezerwować ten sam termin drugi raz?**
+Metoda `Osoba::zarezerwuj(t)` sprawdza najpierw dostępność za pomocą `czyWolny(t)`, która porównuje terminy przeciążonym operatorem `==`. Gdy wykryje identyczny termin w wektorze `zajete`, przerywa zapis i rzuca wyjątek `KolizjaTerminu`, dzięki czemu grafik danej osoby pozostaje nienaruszony.
 
-    class Przedmiot {
-        <<enumeration>>
-        Matematyka
-        Informatyka
-        Fizyka
-    }
+**3. Kiedy przysługuje zniżka dla ucznia, a kiedy premia dla korepetytora?**
+* **Uczeń** otrzymuje **10% zniżki** na wszystkie zajęcia w danym tygodniu, jeżeli odbędzie w tym okresie co najmniej **4 lekcje** (`liczbaLekcji >= 4`, liczone są wyłącznie lekcje ze statusem `Odbyta`).
+* **Korepetytor** otrzymuje jednorazową **premię w wysokości 20 zł** (`2000` groszy) do tygodniowej wypłaty, jeżeli przeprowadzi w danym tygodniu co najmniej **4 lekcje** (`liczbaLekcji >= 4`).
 
-    class Poziom {
-        <<enumeration>>
-        Podstawowa
-        SredniaPodstawa
-        SredniaRozszerzenie
-    }
+**4. Jak dobiera się uczniów oczekujących do korepetytorów?**
+W funkcji `main.cpp` kolejka oczekujących (`szkola.getOczekujacy()`) jest przeglądaną od początku i dla kolejnych ID wywoływana jest metoda `koordynator.dopasuj(uczenId, termin)`. Koordynator sprawdza, czy uczeń jest wolny w danym terminie, a następnie szuka pierwszego korepetytora, który spełnia jednocześnie dwa warunki: uczy wymaganego przedmiotu i poziomu (`k.uczy(potrzeba)`) oraz ma wolny termin (`k.czyWolny(t)`).
 
-    class StatusLekcji {
-        <<enumeration>>
-        Zaplanowana
-        Odbyta
-        Odwolana
-    }
+**5. Jak wyglądają rozliczenia finansowe w programie?**
+Wszystkie kwoty są przechowywane jako liczby całkowite (`int`) w **groszach**, aby uniknąć błędów zaokrągleń typowych dla zmiennoprzecinkowych typów `double`/`float`. Dopiero przy wyświetlaniu na ekranie wartości są dzielone przez `100.0`. Przychody od uczniów mają znak dodatni, natomiast wypłaty dla korepetytorów są zwracane ze znakiem ujemnym, co pozwala księgowemu zsumować obie grupy jedną pętlą w metodzie `saldo(okres)`.
 
-    class Kompetencja {
-        <<struct>>
-        +Przedmiot przedmiot
-        +Poziom poziom
-        +operator==(inny: Kompetencja) bool
-    }
+**6. Jak odbywa się dodawanie ucznia, korepetytora oraz lekcji?**
+Klasa `Szkola` udostępnia dedykowane metody `dodajUcznia`, `dodajKorepetytora`, `dodajLekcje` oraz `dodajDoOczekujacych`, które dopisują przekazany obiekt na koniec odpowiedniego wektora za pomocą `push_back`. Przy dopasowywaniu lekcji koordynator zapisuje obiekt `Lekcja` równolegle w trzech miejscach: w historii ucznia, w historii korepetytora oraz w głównej bazie szkoły.
 
-    class Termin {
-        <<struct>>
-        +int tydzien
-        +int dzien
-        +int godzina
-        +int dlugosc
-        +operator==(inny: Termin) bool
-        +operator<(inny: Termin) bool
-    }
+**7. Jak odbywa się usuwanie ucznia, korepetytora oraz usuwanie z listy oczekujących?**
+Metody `usunUcznia`, `usunKorepetytora` oraz `usunZOczekujacych` w klasie `Szkola` przeszukują odpowiedni wektor pętlą w poszukiwaniu zgodnego ID. Po znalezieniu elementu usuwają go z wektora za pomocą metody `erase(wektor.begin() + i)` i kończą działanie.
 
-    class Lekcja {
-        <<struct>>
-        +int uczenId
-        +int korepetytorId
-        +Termin termin
-        +Kompetencja typ
-        +StatusLekcji status
-    }
+**8. Co się dzieje, gdy metoda wyszukująca zwróci `nullptr`?**
+Funkcje `znajdzUcznia`, `znajdzKorepetytora` oraz `znajdzLekcje` zwracają `nullptr`, gdy nie znajdą w bazie obiektu o podanym ID lub terminie. W warstwie logiki (`Koordynator` i `Ksiegowy`) każdy wynik wyszukiwania jest natychmiast sprawdzany warunkiem `if (wskaznik == nullptr)` — dzięki temu program bezpiecznie przerywa daną operację (np. zwraca `false`) i nigdy nie dochodzi do błędu naruszenia ochrony pamięci.
 
-    class KolizjaTerminu {
-        <<exception>>
-    }
+**9. Co się dzieje, gdy funkcja `dopasuj` w `Koordynatorze` zwróci `false`?**
+Oznacza to, że lekcji nie udało się umówić (z powodu braku ucznia o takim ID, zajętego terminu ucznia albo braku wolnego korepetytora z wymaganymi kompetencjami). W takiej sytuacji nie są dokonywane żadne rezerwacje, nie powstaje obiekt `Lekcja`, a **uczeń pozostaje na liście oczekujących**, aby można było spróbować dopasować go w innym terminie.
 
-    class NieprawidlowaKwota {
-        <<exception>>
-    }
-
-    class Osoba {
-        <<abstract>>
-        -int id
-        -string imie
-        -string nazwisko
-        -vector~Termin~ zajete
-        -vector~Lekcja~ lekcje
-        #liczbaLekcji(okres: int) int
-        +Osoba(id: int, imie: string, nazwisko: string)
-        +getId() int
-        +getImie() string
-        +getNazwisko() string
-        +czyWolny(t: Termin) bool
-        +zarezerwuj(t: Termin) void
-        +zwolnij(t: Termin) void
-        +dodajLekcje(l: Lekcja) void
-        +ustawStatusLekcji(t: Termin, nowyStatus: StatusLekcji) void
-        +oplataZaOkres(stawkaZaLekcje: int, okres: int)* int
-    }
-
-    class Uczen {
-        -int saldoGrosze
-        -Kompetencja potrzeba
-        -int korepetytorID
-        +Uczen(id: int, imie: string, nazwisko: string, potrzeba: Kompetencja)
-        +getSaldo() int
-        +wplac(kwotaGrosze: int) void
-        +obciaz(kwotaGrosze: int) void
-        +getPotrzeba() Kompetencja
-        +przypisz(idKorepetytora: int) void
-        +oplataZaOkres(stawkaZaLekcje: int, okres: int) int
-    }
-
-    class Korepetytor {
-        -int stawkaGrosze
-        -vector~Kompetencja~ kompetencje
-        +Korepetytor(id: int, imie: string, nazwisko: string, stawkaGrosze: int)
-        +dodajKompetencje(k: Kompetencja) void
-        +uczy(k: Kompetencja) bool
-        +getStawka() int
-        +setStawka(nowa: int) void
-        +oplataZaOkres(stawkaZaLekcje: int, okres: int) int
-    }
-
-    class Szkola {
-        -vector~Uczen~ uczniowie
-        -vector~Korepetytor~ korepetytorzy
-        -vector~Lekcja~ lekcje
-        -vector~int~ oczekujacy
-        -int cenaLekcjiGrosze
-        +Szkola(cenaLekcjiGrosze: int)
-        +dodajUcznia(u: Uczen) void
-        +dodajKorepetytora(k: Korepetytor) void
-        +dodajLekcje(l: Lekcja) void
-        +dodajDoOczekujacych(uczenId: int) void
-        +usunUcznia(id: int) void
-        +usunKorepetytora(id: int) void
-        +usunZOczekujacych(uczenId: int) void
-        +znajdzUcznia(id: int) Uczen*
-        +znajdzKorepetytora(id: int) Korepetytor*
-        +znajdzLekcje(uczenId: int, t: Termin) Lekcja*
-        +getUczniowie() vector~Uczen~
-        +getKorepetytorzy() vector~Korepetytor~
-        +getLekcje() vector~Lekcja~
-        +getOczekujacy() vector~int~
-        +getCenaLekcji() int
-    }
-
-    class Proces {
-        #Szkola& szkola
-        +Proces(s: Szkola&)
-    }
-
-    class Koordynator {
-        +Koordynator(s: Szkola&)
-        +wszystkieOsoby() vector~const Osoba*~
-        +dopasuj(uczenId: int, t: Termin) bool
-        +zmienStatusLekcji(uczenId: int, t: Termin, nowyStatus: StatusLekcji) void
-    }
-
-    class Ksiegowy {
-        +Ksiegowy(s: Szkola&)
-        +saldo(okres: int) int
-        +dluznicy() vector~const Uczen*~
-        +zaksiegujWplate(uczenId: int, kwotaGrosze: int) void
-    }
-
-    Osoba <|-- Uczen
-    Osoba <|-- Korepetytor
-    Proces <|-- Koordynator
-    Proces <|-- Ksiegowy
-
-    Szkola *-- Uczen
-    Szkola *-- Korepetytor
-    Szkola *-- Lekcja
-    Osoba *-- Termin
-    Osoba *-- Lekcja
-    Uczen *-- Kompetencja
-    Korepetytor *-- Kompetencja
-    Lekcja *-- Termin
-    Lekcja *-- Kompetencja
-
-    Proces o-- Szkola
-```
-
-## 4. Realizowane scenariusze w programie (`main.cpp`)
-
-Program udostępnia menu oparte na instrukcji `switch`, pozwalające uruchomić niezależne symulacje pracy szkoły:
-
-1. **Symulacja 1 — Wzorowy tydzień pracy szkoły:**
-   * Rejestracja korepetytorów i modyfikacja stawki (`setStawka` — enkapsulacja).
-   * Dodanie uczniów, wyszukanie i usunięcie rezygnującego ucznia z bazy oraz kolejki oczekujących (CRUD).
-   * Dopasowanie po 4 lekcje w tygodniu (automatyczne naliczenie 10% rabatu dla uczniów).
-   * Polimorficzne rozliczenie osób przez wektor wskaźników `Osoba*`, wyliczenie zysku szkoły oraz uregulowanie sald dłużników.
-2. **Symulacja 2 — Trudny tydzień (kolizje, brak kadry i odwołania):**
-   * Prezentacja przeciążonych operatorów `<<`, `<` oraz `==` przy analizie terminów.
-   * Próba dopasowania ucznia z Fizyki przy braku odpowiedniego korepetytora (uczeń pozostaje na liście oczekujących).
-   * Odwołanie zaplanowanej lekcji (`StatusLekcji::Odwolana`) bez naliczania opłaty.
-   * Próba podwójnej rezerwacji zajętego terminu zakończona przechwyceniem wyjątku `KolizjaTerminu`.
-3. **Symulacja 3 — Błędy administracji i księgowości:**
-   * Walidacja danych wejściowych w konstruktorach i metodach modyfikujących — przechwytywanie wyjątków `NieprawidlowaKwota` w blokach `try / catch` przy próbie ustawienia zerowej ceny lekcji, ujemnej stawki korepetytora oraz ujemnej wpłaty od ucznia.
-
-## 5. Kompilacja i uruchomienie
-
-### Sposób 1: Automatyczny skrypt (Windows)
-Uruchom plik **`run.bat`** znajdujący się w głównym folderze repozytorium. Skrypt automatycznie skompiluje wszystkie pliki źródłowe i uruchomi program.
-
-### Sposób 2: Kompilacja ręczna w terminalu (`g++`)
-```bash
-cd src
-g++ -std=c++17 main.cpp Typy.cpp Osoby.cpp Szkola.cpp Procesy.cpp -o program.exe
-./program.exe
-```
-
-## 6. Przykładowy wynik działania programu
-
-```text
-******************************************************
-       SYMULATOR SZKOLY KOREPETYCJI - WYBOR TRYBU     
-******************************************************
-1. Symulacja 1: Wzorowy tydzien pracy (CRUD, znizki, polimorfizm)
-2. Symulacja 2: Trudny tydzien (operatory terminow, brak kadry, kolizje)
-3. Symulacja 3: Bledy administracji (obsluga wyjatkow finansowych)
-4. Uruchom wszystkie 3 symulacje po kolei
-0. Wyjscie
-------------------------------------------------------
-Wybierz symulacje: 1
-
-======================================================
- SYMULACJA 1: WZOROWY TYDZIEN PRACY SZKOLY            
-======================================================
-[Kadry] Zatrudniono Jana Kowalskiego. Stawka po podwyzce: 65 zl
-[Zapisy] Uczen Piotr Lewandowski (ID 103) zrezygnowal. Usuwanie z bazy...
-[Grafik] Dopasowano zajecia. Liczba uczniow na liscie oczekujacych: 0
-
-[Ksiegowosc] Polimorficzne podsumowanie osob (Osoba*):
- - Kacper Zielinski: 360 zl
- - Maja Wisniewska: 360 zl
- - Jan Kowalski: -260 zl
- - Anna Nowak: -280 zl
-[Ksiegowosc] Zysk netto szkoly w 1. tygodniu: 180 zl
-[Ksiegowosc] Dluznicy przed zaksiegowaniem przelewow: 2
-[Ksiegowosc] Dluznicy po zaksiegowaniu przelewow: 0
-```
+**10. Gdzie w projekcie użyto wyjątków?**
+* **Definicje klas wyjątków (`Typy.h`):** `KolizjaTerminu` oraz `NieprawidlowaKwota`.
+* **Rzucanie wyjątków (`throw`):**
+  * `Osoba::zarezerwuj` (`Osoby.cpp`) — rzuca `KolizjaTerminu` przy próbie rezerwacji zajętego terminu.
+  * `Uczen::wplac` (`Osoby.cpp`) — rzuca `NieprawidlowaKwota` przy wpłacie $\le 0$.
+  * `Korepetytor::setStawka` (`Osoby.cpp`) — rzuca `NieprawidlowaKwota` przy stawce $\le 0$.
+  * `Szkola::Szkola` (`Szkola.cpp`) — rzuca `NieprawidlowaKwota` przy cenie lekcji $\le 0$.
+* **Przechwytywanie wyjątków (`try / catch`):** w `main.cpp` podczas demonstracji scenariuszy błędów (Symulacja 2 oraz Symulacja 3).
